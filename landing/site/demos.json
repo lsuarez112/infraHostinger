@@ -7,6 +7,13 @@
     "tags": ["RAG", "pgvector", "Text-to-SQL"]
   },
   {
+    "name": "Copiloto de simulación de cohetes",
+    "desc": "Un pedido en español se convierte en llamadas a herramientas de cálculo. El modelo no hace cuentas: los números salen de un simulador validado, y se ve cada llamada con sus gráficos.",
+    "path": "/demos/copiloto/",
+    "status": "En vivo",
+    "tags": ["Tool use", "LLM", "Simulación"]
+  },
+  {
     "name": "Text-to-SQL con RAG",
     "desc": "Esquema y ejemplos recuperados por significado para generar SQL sobre una mini tienda.",
     "path": "/demos/sql/",
