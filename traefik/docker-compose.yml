@@ -1,0 +1,59 @@
+services:
+  # Proxy del socket de Docker: Traefik NO toca /var/run/docker.sock directamente.
+  # Solo puede listar contenedores (lectura), nada de crear/borrar.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket]
+    read_only: true
+    tmpfs: [/run, /tmp] # el entrypoint genera /tmp/haproxy.cfg al arrancar
+    security_opt: [no-new-privileges:true]
+
+  traefik:
+    image: traefik:v3.6 # >= 3.6.1: las anteriores hablan API 1.24 y Docker 29+ exige 1.40
+    restart: unless-stopped
+    depends_on: [socket-proxy]
+    command:
+      - --api.dashboard=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --accesslog.filepath=/var/log/traefik/access.log
+      - --accesslog.bufferingsize=100
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=proxy
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.middlewares=secure-headers@file,global-ratelimit@file
+      - --entrypoints.websecure.http.tls.options=modern@file
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - ./letsencrypt:/letsencrypt
+      - ./logs:/var/log/traefik
+    networks: [proxy, socket]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: [/tmp]
+
+networks:
+  proxy:
+    external: true # crear una vez: docker network create proxy
+  socket:
+    internal: true # sin salida a internet

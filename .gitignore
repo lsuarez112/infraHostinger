@@ -1,0 +1,4 @@
+.env
+traefik/dynamic/users.htpasswd
+traefik/letsencrypt/
+traefik/logs/

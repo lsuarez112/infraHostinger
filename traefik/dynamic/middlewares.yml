@@ -1,0 +1,43 @@
+http:
+  middlewares:
+    # Cabeceras de seguridad para todo lo que sale por HTTPS
+    secure-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: false
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+        customResponseHeaders:
+          X-Robots-Tag: "noindex, nofollow, noarchive" # demos fuera de Google
+          Server: ""
+          X-Powered-By: ""
+
+    # Límite general por IP
+    global-ratelimit:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1s
+
+    # Más estricto para demos (protege tus créditos de API y fuerza bruta)
+    demo-ratelimit:
+      rateLimit:
+        average: 5
+        burst: 15
+        period: 1s
+
+    # Basic auth en el borde. Útil para demos que no traen login propio.
+    # Archivo: traefik/dynamic/users.htpasswd (NO va a git, ver README)
+    demo-auth:
+      basicAuth:
+        usersFile: /etc/traefik/dynamic/users.htpasswd
+        removeHeader: true
+
+tls:
+  options:
+    modern:
+      minVersion: VersionTLS12
+      sniStrict: true

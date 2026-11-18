@@ -1,0 +1,31 @@
+# Plantilla para cada demo (un repo = un contenedor).
+# Copiar al repo de la demo y definir en .env:  DEMO_SLUG=rag   APP_PORT=3000
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env # claves de la demo: SOLO en el servidor, nunca en git
+    networks: [proxy]
+    # Endurecimiento del contenedor (si la app necesita escribir, agregar tmpfs/volumen)
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 0.75
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      # Prioridad ALTA: tiene que ganarle al panel (/demos, prioridad 10)
+      - traefik.http.routers.${DEMO_SLUG}.rule=Host(`lsuarez-tools.com`) && (Path(`/demos/${DEMO_SLUG}`) || PathPrefix(`/demos/${DEMO_SLUG}/`))
+      - traefik.http.routers.${DEMO_SLUG}.priority=100
+      - traefik.http.routers.${DEMO_SLUG}.entrypoints=websecure
+      - traefik.http.routers.${DEMO_SLUG}.tls.certresolver=le
+      # Orden: sacar prefijo -> rate limit -> basic auth (borrar demo-auth si la app tiene login propio)
+      - traefik.http.routers.${DEMO_SLUG}.middlewares=${DEMO_SLUG}-strip,demo-ratelimit@file,demo-auth@file
+      - traefik.http.middlewares.${DEMO_SLUG}-strip.stripprefix.prefixes=/demos/${DEMO_SLUG}
+      - traefik.http.services.${DEMO_SLUG}.loadbalancer.server.port=${APP_PORT}
+
+networks:
+  proxy:
+    external: true

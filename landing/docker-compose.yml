@@ -1,0 +1,39 @@
+services:
+  landing:
+    image: nginxinc/nginx-unprivileged:alpine
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks: [proxy]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+
+      # /demos y /demos/... -> panel (prioridad BAJA: las demos usan 100 y le ganan)
+      - traefik.http.routers.landing.rule=Host(`lsuarez-tools.com`) && (Path(`/demos`) || PathPrefix(`/demos/`))
+      - traefik.http.routers.landing.priority=10
+      - traefik.http.routers.landing.entrypoints=websecure
+      - traefik.http.routers.landing.tls.certresolver=le
+      - traefik.http.routers.landing.middlewares=landing-strip,landing-csp
+      - traefik.http.middlewares.landing-strip.stripprefix.prefixes=/demos
+      - traefik.http.middlewares.landing-csp.headers.contentSecurityPolicy=default-src 'self'; frame-ancestors 'none'
+      - traefik.http.services.landing.loadbalancer.server.port=8080
+
+      # lsuarez-tools.com/ y www -> /demos/
+      - traefik.http.routers.root-redirect.rule=Host(`lsuarez-tools.com`, `www.lsuarez-tools.com`) && Path(`/`)
+      - traefik.http.routers.root-redirect.entrypoints=websecure
+      - traefik.http.routers.root-redirect.tls.certresolver=le
+      - traefik.http.routers.root-redirect.middlewares=to-demos
+      - traefik.http.routers.root-redirect.service=noop@internal
+      - traefik.http.middlewares.to-demos.redirectregex.regex=^https://[^/]+/?$$
+      - traefik.http.middlewares.to-demos.redirectregex.replacement=https://lsuarez-tools.com/demos/
+      - traefik.http.middlewares.to-demos.redirectregex.permanent=false
+
+networks:
+  proxy:
+    external: true
