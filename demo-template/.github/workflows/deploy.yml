@@ -1,22 +1,70 @@
-# Deploy por SSH al KVM. Secrets del repo: KVM_HOST, KVM_USER (deploy), KVM_SSH_KEY
-# Pasos previos en el servidor: clonar el repo en /srv/demos/<slug> y crear su .env
+# Deploy al KVM en cada push a main (o a mano desde la pestaña Actions).
+# Sube el código por rsync, escribe el .env del servidor con los secrets del
+# repo y reconstruye el contenedor. El servidor no necesita acceso a GitHub.
+#
+# Secrets del repo (Settings → Secrets and variables → Actions → Secrets):
+#   Conexión (iguales en todas las demos): KVM_HOST, KVM_USER, KVM_SSH_KEY, KVM_KNOWN_HOSTS
+#   App: los que use esta demo (ver el paso "Escribir .env")
+# Para rotar una clave: cambiá el secret y corré el workflow de nuevo.
 name: deploy
+
 on:
   push:
     branches: [main]
-concurrency: deploy
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      # CAMBIAR en cada demo: el slug es la ruta pública (/demos/<slug>) y tiene
+      # que ser único en el KVM; el puerto es donde escucha la app en el contenedor.
+      DEMO_SLUG: cambiar
+      APP_PORT: "3000"
+      KVM_HOST: ${{ secrets.KVM_HOST }}
+      KVM_USER: ${{ secrets.KVM_USER }}
+      APP_DIR: /srv/demos/${{ github.event.repository.name }}
     steps:
-      - uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.KVM_HOST }}
-          username: ${{ secrets.KVM_USER }}
-          key: ${{ secrets.KVM_SSH_KEY }}
-          script: |
-            set -e
-            cd /srv/demos/${{ github.event.repository.name }}
-            git fetch --all && git reset --hard origin/main
-            docker compose up -d --build
-            docker image prune -f
+      - uses: actions/checkout@v5
+
+      - name: Configurar SSH
+        env:
+          KVM_SSH_KEY: ${{ secrets.KVM_SSH_KEY }}
+          KVM_KNOWN_HOSTS: ${{ secrets.KVM_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KVM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KVM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir código
+        run: |
+          ssh "$KVM_USER@$KVM_HOST" "mkdir -p $APP_DIR"
+          rsync -az --delete \
+            --exclude '.git' --exclude '.github' --exclude '.env' \
+            ./ "$KVM_USER@$KVM_HOST:$APP_DIR/"
+
+      - name: Escribir .env
+        env:
+          # CAMBIAR: un renglón por cada secret que use la app.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          # CAMBIAR: la misma lista de nombres que arriba.
+          for v in ANTHROPIC_API_KEY; do
+            [ -n "${!v}" ] || { echo "Falta el secret $v"; exit 1; }
+          done
+          # Viaja por la entrada estándar de ssh: no queda en argumentos ni en logs.
+          # CAMBIAR: un renglón "NOMBRE=$NOMBRE" por cada secret.
+          printf '%s\n' \
+            "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" \
+            "DEMO_SLUG=$DEMO_SLUG" \
+            "APP_PORT=$APP_PORT" \
+            | ssh "$KVM_USER@$KVM_HOST" "umask 077 && cat > $APP_DIR/.env"
+
+      - name: Build y up
+        run: |
+          ssh "$KVM_USER@$KVM_HOST" "cd $APP_DIR && docker compose up -d --build --remove-orphans && docker image prune -f && docker compose ps"
