@@ -1,10 +1,10 @@
 [
   {
-    "name": "RAG sobre documentación técnica",
-    "desc": "Preguntas sobre documentos de ingeniería con cita de fuente y negativa cuando no hay evidencia.",
+    "name": "RAG para text-to-SQL",
+    "desc": "Una pregunta en español se convierte en SQL sobre una mini tienda. El RAG elige qué tablas y qué ejemplos llegan al prompt, y muestra lo que recuperó.",
     "path": "/demos/rag/",
     "status": "En construcción",
-    "tags": ["RAG", "pgvector", "Evals"]
+    "tags": ["RAG", "pgvector", "Text-to-SQL"]
   },
   {
     "name": "Text-to-SQL con RAG",
