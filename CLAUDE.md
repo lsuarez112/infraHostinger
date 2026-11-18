@@ -53,6 +53,8 @@ Verificación tras un cambio de ruteo: `https://lsuarez-tools.com/demos` abre el
 
 **Deploy de demos.** El workflow de la plantilla entra por SSH como `deploy` y hace `git reset --hard origin/main` + `docker compose up -d --build` en `/srv/demos/<nombre del repo en GitHub>`. El directorio es el nombre del repo, no el slug, y el `.env` de la demo sobrevive porque no está versionado.
 
+**Variante en uso para repos privados** (`lsuarez112/demo-rag`, en `/demos/rag`). Su workflow no clona en el servidor: hace `rsync` del checkout a un `APP_DIR` fijo (`/srv/demos/rag-ingenieria`), escribe el `.env` del servidor a partir de los secrets del repo y recién ahí hace `docker compose up -d --build`. Así el KVM no necesita una deploy key por repo y las claves de la app viven solo en GitHub. Secrets de conexión: `KVM_HOST`, `KVM_USER`, `KVM_SSH_KEY` (clave `tools_deploy`, compartida por todas las tools y distinta de la de ServiRepo) y `KVM_KNOWN_HOSTS`. Para una demo nueva conviene copiar ese workflow antes que el de la plantilla.
+
 **Agregar una card al panel**: una entrada en [landing/site/demos.json](landing/site/demos.json) con `name`, `desc`, `path` y opcionalmente `status` y `tags`. `path` puede ser una ruta (`/demos/rag/`) o una URL completa para demos en subdominio.
 
 ## Detalles que rompen fácil

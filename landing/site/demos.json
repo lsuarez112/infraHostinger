@@ -3,7 +3,7 @@
     "name": "RAG para text-to-SQL",
     "desc": "Una pregunta en español se convierte en SQL sobre una mini tienda. El RAG elige qué tablas y qué ejemplos llegan al prompt, y muestra lo que recuperó.",
     "path": "/demos/rag/",
-    "status": "En construcción",
+    "status": "En vivo",
     "tags": ["RAG", "pgvector", "Text-to-SQL"]
   },
   {
