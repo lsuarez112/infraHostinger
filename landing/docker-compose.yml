@@ -25,7 +25,8 @@ services:
       - traefik.http.services.landing.loadbalancer.server.port=8080
 
       # lsuarez-tools.com/ y www -> /demos/
-      - traefik.http.routers.root-redirect.rule=Host(`lsuarez-tools.com`, `www.lsuarez-tools.com`) && Path(`/`)
+      # Traefik v3: Host() acepta un solo dominio; varios se combinan con ||
+      - traefik.http.routers.root-redirect.rule=(Host(`lsuarez-tools.com`) || Host(`www.lsuarez-tools.com`)) && Path(`/`)
       - traefik.http.routers.root-redirect.entrypoints=websecure
       - traefik.http.routers.root-redirect.tls.certresolver=le
       - traefik.http.routers.root-redirect.middlewares=to-demos
